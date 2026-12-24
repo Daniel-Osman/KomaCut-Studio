@@ -1,0 +1,8 @@
+{
+  "name": "Remix KomaCut Studio",
+  "description": "Manga storytelling video studio with voice-over syncing, manga-aware blur censorship, two-spread rising animation, and 1080p MP4 rendering for YouTube.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

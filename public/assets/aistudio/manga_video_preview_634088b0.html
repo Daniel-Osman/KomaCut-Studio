@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manga Two-Spread Rising Prototype (1920x1080)</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;900&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0d0d0f;
+      color: #f4f4f5;
+      font-family: 'Inter', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+      gap: 16px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 1100px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .title-group h1 { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em; }
+    .title-group p { font-size: 0.82rem; color: #a1a1aa; }
+
+    .upload-btn {
+      background: #dc2626;
+      color: white;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: background 0.15s;
+    }
+    .upload-btn:hover { background: #b91c1c; }
+    input[type="file"] { display: none; }
+
+    /* 1920x1080 YouTube Aspect Ratio Container */
+    .stage-wrapper {
+      width: 100%;
+      max-width: 1100px;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border: 2px solid #27272a;
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.85);
+    }
+
+    /* Two side-by-side 960x1080 viewports (Left = Page N+1, Right = Page N) */
+    .spread-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      width: 100%;
+      height: 100%;
+      position: relative;
+    }
+
+    .column-slot {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      border-right: 1px solid #18181b;
+    }
+    .column-slot:last-child { border-right: none; }
+
+    /* Subtle Reading-Order Labels */
+    .slot-badge {
+      position: absolute;
+      top: 10px;
+      z-index: 20;
+      background: rgba(0,0,0,0.75);
+      border: 1px solid rgba(255,255,255,0.18);
+      color: #e4e4e7;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 6px;
+      pointer-events: none;
+    }
+    .slot-left .slot-badge { left: 10px; }
+    .slot-right .slot-badge { right: 10px; border-color: #dc2626; color: #fca5a5; }
+
+    .page-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      will-change: transform;
+    }
+
+    .page-layer img, .page-layer svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    /* Arabic Subtitle Overlay */
+    .subtitle-overlay {
+      position: absolute;
+      bottom: 6%;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(4px);
+      padding: 10px 24px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.12);
+      text-align: center;
+      max-width: 82%;
+      pointer-events: none;
+    }
+    .subtitle-overlay span {
+      font-family: 'Cairo', sans-serif;
+      font-weight: 900;
+      font-size: clamp(14px, 2.1vw, 26px);
+      color: #ffffff;
+      direction: rtl;
+      display: block;
+      line-height: 1.45;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.9);
+    }
+
+    /* Controls Bar */
+    .controls {
+      width: 100%;
+      max-width: 1100px;
+      background: #18181b;
+      border: 1px solid #27272a;
+      border-radius: 10px;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .scrubber-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .btn {
+      background: #27272a;
+      color: #fff;
+      border: 1px solid #3f3f46;
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .btn:hover { background: #3f3f46; }
+    .btn.primary { background: #fafafa; color: #09090b; border: none; }
+    .btn.primary:hover { background: #d4d4d8; }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: #dc2626;
+      cursor: pointer;
+    }
+    .time-readout {
+      font-variant-numeric: tabular-nums;
+      font-size: 0.85rem;
+      color: #a1a1aa;
+      min-width: 85px;
+      text-align: right;
+    }
+
+    .sliders-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      border-top: 1px solid #27272a;
+      padding-top: 12px;
+    }
+    .slider-item {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: #d4d4d8;
+    }
+    .slider-item label {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 600;
+    }
+    .slider-item span.val { color: #f87171; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="title-group">
+      <h1>Two-Page Manga Spread Prototype (1920×1080)</h1>
+      <p>Right Page (Leader) rises first ➔ Left Page (Follower) follows after delay ➔ Next pair rises in seamlessly</p>
+    </div>
+    <label class="upload-btn">
+      📂 Load Your Real Pages (Select 2–8 PNG/JPGs)
+      <input type="file" id="fileInput" multiple accept="image/*" />
+    </label>
+  </header>
+
+  <div class="stage-wrapper">
+    <div class="spread-grid">
+      <!-- LEFT COLUMN: Page N+1 (Reads Second) -->
+      <div class="column-slot slot-left" id="leftSlot">
+        <div class="slot-badge">LEFT (Follower / Page 2, 4...)</div>
+      </div>
+
+      <!-- RIGHT COLUMN: Page N (Reads First) -->
+      <div class="column-slot slot-right" id="rightSlot">
+        <div class="slot-badge">RIGHT (Reads First / Page 1, 3...)</div>
+      </div>
+    </div>
+
+    <div class="subtitle-overlay" id="subBox">
+      <span id="subText">رَجُلٌ وَاحِدٌ يَحْمِلُ سَيْفاً أَكْبَرَ مِنْ جَسَدِهِ، وَاسْمُهُ غَاتْس...</span>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="scrubber-row">
+      <button class="btn primary" id="playBtn">⏸ Pause</button>
+      <button class="btn" id="resetBtn">↺ Restart</button>
+      <input type="range" id="scrubber" min="0" max="1000" value="0" />
+      <div class="time-readout" id="timeDisplay">0.0s / 20.0s</div>
+    </div>
+
+    <div class="sliders-row">
+      <div class="slider-item">
+        <label>Left Page Delay (Stagger): <span class="val" id="delayVal">2.5s</span></label>
+        <input type="range" id="delaySlider" min="0.5" max="5.0" step="0.5" value="2.5" />
+      </div>
+      <div class="slider-item">
+        <label>Seconds Per Page Scroll: <span class="val" id="durVal">8.0s</span></label>
+        <input type="range" id="durSlider" min="4" max="16" step="1" value="8" />
+      </div>
+      <div class="slider-item">
+        <label>Slide In/Out Transition Speed: <span class="val" id="transVal">0.9s</span></label>
+        <input type="range" id="transSlider" min="0.3" max="2.0" step="0.1" value="0.9" />
+      </div>
+      <div class="slider-item">
+        <label>Subtitles Overlay: <span class="val" id="subState">ON</span></label>
+        <button class="btn" id="toggleSubBtn">Toggle Arabic Subs</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // Generates crisp SVG placeholder manga pages matching 1810x2560 aspect ratio (1:1.414)
+  function createMockPageSVG(pageNumber, themeColor) {
+    const labels = [
+      ["PANEL 1: WIDE SHOT", "PANEL 2: GUTS ENTERS", "PANEL 3: SWORD ON BACK"],
+      ["PANEL 1: THE TRAP", "PANEL 2: DEMON FORM", "PANEL 3: CANNON REVEAL"],
+      ["PANEL 1: POINT-BLANK BLAST", "PANEL 2: EXPLOSION", "PANEL 3: SILENCE"],
+      ["PANEL 1: MOONLIT ROAD", "PANEL 2: KOKA CASTLE", "PANEL 3: GATES OF TOWN"]
+    ];
+    const texts = labels[(pageNumber - 1) % labels.length];
+    const svg = `
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1358" style="background:#f4f4f0;">
+        <defs>
+          <pattern id="dots${pageNumber}" x="0" y="0" width="8" height="8" patternUnits="userSpaceOnUse">
+            <circle cx="2" cy="2" r="1.2" fill="#222" opacity="0.25"/>
+          </pattern>
+        </defs>
+        <rect width="960" height="1358" fill="#ecece6" stroke="#111" stroke-width="10"/>
+
+        <!-- Top Panel -->
+        <rect x="30" y="30" width="900" height="400" fill="#18181b" stroke="#000" stroke-width="8"/>
+        <rect x="30" y="30" width="900" height="400" fill="url(#dots${pageNumber})"/>
+        <text x="480" y="190" fill="#fff" font-size="44" font-family="Inter,sans-serif" font-weight="900" text-anchor="middle">PAGE ${pageNumber}</text>
+        <text x="480" y="255" fill="${themeColor}" font-size="28" font-family="Inter,sans-serif" font-weight="700" text-anchor="middle">${texts[0]} (TOP)</text>
+
+        <!-- Middle Panels -->
+        <rect x="30" y="455" width="435" height="430" fill="#d4d4d8" stroke="#000" stroke-width="8"/>
+        <text x="247" y="675" fill="#18181b" font-size="24" font-family="Inter,sans-serif" font-weight="800" text-anchor="middle">${texts[1]}</text>
+
+        <rect x="495" y="455" width="435" height="430" fill="#27272a" stroke="#000" stroke-width="8"/>
+        <text x="712" y="675" fill="#f4f4f5" font-size="24" font-family="Inter,sans-serif" font-weight="800" text-anchor="middle">MIDDLE ACTION</text>
+
+        <!-- Bottom Panel -->
+        <rect x="30" y="910" width="900" height="418" fill="#09090b" stroke="#000" stroke-width="8"/>
+        <text x="480" y="1110" fill="${themeColor}" font-size="32" font-family="Inter,sans-serif" font-weight="900" text-anchor="middle">${texts[2]} (BOTTOM)</text>
+        <text x="480" y="1165" fill="#71717a" font-size="22" font-family="Inter,sans-serif" font-weight="600" text-anchor="middle">Page ${pageNumber} completes scroll here</text>
+      </svg>`;
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+
+  const subs = [
+    "رَجُلٌ وَاحِدٌ يَحْمِلُ سَيْفاً أَكْبَرَ مِنْ جَسَدِهِ، وَاسْمُهُ غَاتْس...",
+    "فِي الْعُشْبِ، تَتَحَوَّلُ الْمَرْأَةُ إِلَى وَحْشٍ شَيْطَانِيٍّ وَتَظُنُّ أَنَّهُ فِي فَخِّهَا...",
+    "تَنْكَشِفُ ذِرَاعُهُ الْحَدِيدِيَّةُ عَنْ مِدْفَعٍ مُخَبَّأٍ، فَيُطْلِقُهُ فِي وَجْهِهَا مُبَاشَرَةً!",
+    "تَحْتَ هِلَالِ اللَّيْلِ، يَتْرُكُ غَاتْس جُثَّةَ الشَّيْطَانِ وَيَمْضِي نَحْوَ قَلْعَةِ كُوكَا."
+  ];
+
+  // State
+  let pages = [
+    createMockPageSVG(1, "#ef4444"),
+    createMockPageSVG(2, "#f59e0b"),
+    createMockPageSVG(3, "#3b82f6"),
+    createMockPageSVG(4, "#10b981")
+  ];
+
+  let isPlaying = true;
+  let simTime = 0;
+  let lastFrame = performance.now();
+
+  let staggerDelay = 2.5;
+  let pageDuration = 8.0;
+  let transDuration = 0.9;
+
+  const leftSlot = document.getElementById("leftSlot");
+  const rightSlot = document.getElementById("rightSlot");
+  const playBtn = document.getElementById("playBtn");
+  const resetBtn = document.getElementById("resetBtn");
+  const scrubber = document.getElementById("scrubber");
+  const timeDisplay = document.getElementById("timeDisplay");
+  const subBox = document.getElementById("subBox");
+  const subText = document.getElementById("subText");
+
+  let pageElements = [];
+
+  function buildDOM() {
+    // Keep badges, remove old page layers
+    document.querySelectorAll(".page-layer").forEach(el => el.remove());
+    pageElements = [];
+
+    pages.forEach((src, index) => {
+      const isRight = index % 2 === 0; // Page 1 (idx 0) on Right, Page 2 (idx 1) on Left
+      const pairIndex = Math.floor(index / 2);
+
+      const layer = document.createElement("div");
+      layer.className = "page-layer";
+
+      const img = document.createElement("img");
+      img.src = src;
+      layer.appendChild(img);
+
+      if (isRight) {
+        rightSlot.appendChild(layer);
+      } else {
+        leftSlot.appendChild(layer);
+      }
+
+      pageElements.push({
+        el: layer,
+        img: img,
+        isRight,
+        pairIndex,
+        index
+      });
+    });
+  }
+
+  function easeOutCubic(x) { return 1 - Math.pow(1 - x, 3); }
+  function easeInCubic(x) { return x * x * x; }
+
+  function getTotalDuration() {
+    const numPairs = Math.ceil(pages.length / 2);
+    // Pair overlap: next right page enters right as previous right page exits
+    const pairStep = pageDuration - transDuration;
+    return (numPairs - 1) * pairStep + pageDuration + staggerDelay;
+  }
+
+  function updateFrame(now) {
+    const dt = (now - lastFrame) / 1000;
+    lastFrame = now;
+
+    const totalDur = getTotalDuration();
+
+    if (isPlaying) {
+      simTime += dt;
+      if (simTime > totalDur) simTime = 0; // loop smoothly
+    }
+
+    const slotH = rightSlot.clientHeight;
+    const pairStep = pageDuration - transDuration;
+
+    pageElements.forEach(item => {
+      const imgH = item.el.clientHeight || (slotH * 1.414);
+      const scrollRange = Math.max(0, imgH - slotH);
+
+      // Start time of this specific page
+      const baseStart = item.pairIndex * pairStep;
+      const start = item.isRight ? baseStart : baseStart + staggerDelay;
+      const localT = simTime - start;
+
+      let y = slotH; // parked off-screen below by default
+
+      if (localT >= 0 && localT <= pageDuration) {
+        if (localT < transDuration) {
+          // 1. Slide IN from bottom (y: slotH -> 0)
+          const p = easeOutCubic(localT / transDuration);
+          y = slotH * (1 - p);
+        } else if (localT < pageDuration - transDuration) {
+          // 2. Smooth Vertical Pan / Rise (y: 0 -> -scrollRange)
+          const scrollTime = pageDuration - 2 * transDuration;
+          const p = (localT - transDuration) / Math.max(0.01, scrollTime);
+          y = -scrollRange * p;
+        } else {
+          // 3. Exit UP out the top (y: -scrollRange -> -imgH)
+          const p = easeInCubic((localT - (pageDuration - transDuration)) / transDuration);
+          y = -scrollRange - (imgH - scrollRange) * p;
+        }
+      } else if (localT > pageDuration) {
+        y = -imgH - 20; // completely exited top
+      }
+
+      item.el.style.transform = `translate3d(0, ${y}px, 0)`;
+    });
+
+    // Update Subtitle sample based on time
+    const subIdx = Math.min(subs.length - 1, Math.floor((simTime / totalDur) * subs.length));
+    subText.textContent = subs[subIdx];
+
+    // Update UI
+    scrubber.value = Math.round((simTime / totalDur) * 1000);
+    timeDisplay.textContent = `${simTime.toFixed(1)}s / ${totalDur.toFixed(1)}s`;
+
+    requestAnimationFrame(updateFrame);
+  }
+
+  // Event Listeners
+  playBtn.addEventListener("click", () => {
+    isPlaying = !isPlaying;
+    playBtn.textContent = isPlaying ? "⏸ Pause" : "▶ Play";
+  });
+
+  resetBtn.addEventListener("click", () => {
+    simTime = 0;
+  });
+
+  scrubber.addEventListener("input", (e) => {
+    const totalDur = getTotalDuration();
+    simTime = (e.target.value / 1000) * totalDur;
+  });
+
+  document.getElementById("delaySlider").addEventListener("input", (e) => {
+    staggerDelay = parseFloat(e.target.value);
+    document.getElementById("delayVal").textContent = staggerDelay.toFixed(1) + "s";
+  });
+
+  document.getElementById("durSlider").addEventListener("input", (e) => {
+    pageDuration = parseFloat(e.target.value);
+    document.getElementById("durVal").textContent = pageDuration.toFixed(1) + "s";
+  });
+
+  document.getElementById("transSlider").addEventListener("input", (e) => {
+    transDuration = parseFloat(e.target.value);
+    document.getElementById("transVal").textContent = transDuration.toFixed(1) + "s";
+  });
+
+  document.getElementById("toggleSubBtn").addEventListener("click", () => {
+    const visible = subBox.style.display !== "none";
+    subBox.style.display = visible ? "none" : "block";
+    document.getElementById("subState").textContent = visible ? "OFF" : "ON";
+  });
+
+  // Load user's real manga pages!
+  document.getElementById("fileInput").addEventListener("change", (e) => {
+    const files = Array.from(e.target.files).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    if (files.length < 2) {
+      alert("Select at least 2 images so both Right and Left columns fill up!");
+      return;
+    }
+    pages = files.map(f => URL.createObjectURL(f));
+    simTime = 0;
+    buildDOM();
+  });
+
+  buildDOM();
+  requestAnimationFrame(updateFrame);
+</script>
+</body>
+</html>
